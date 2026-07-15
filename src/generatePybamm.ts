@@ -10,11 +10,19 @@ const parameterKeys = {
     thicknessM: "Positive electrode thickness [m]",
     porosity: "Positive electrode porosity",
     particleRadiusM: "Positive particle radius [m]",
+    activeMaterialVolumeFraction:
+      "Positive electrode active material volume fraction",
   },
   negativeElectrode: {
     thicknessM: "Negative electrode thickness [m]",
     porosity: "Negative electrode porosity",
     particleRadiusM: "Negative particle radius [m]",
+    activeMaterialVolumeFraction:
+      "Negative electrode active material volume fraction",
+  },
+  separator: {
+    thicknessM: "Separator thickness [m]",
+    porosity: "Separator porosity",
   },
   thermal: {
     ambientTemperatureK: "Ambient temperature [K]",
@@ -28,6 +36,7 @@ export function generatePybamm(ir: BatteryIR): PybammTarget {
   const modelConstructor = modelConstructorFor(ir.model.type);
   const options = buildModelOptions(ir);
   const parameterUpdates = buildParameterUpdates(ir);
+  const reactionRateMultipliers = buildReactionRateMultipliers(ir);
   const experimentSteps = ir.experiment.steps.map(formatExperimentStep);
   const outputVariables = buildOutputVariables(ir);
 
@@ -56,6 +65,7 @@ def build_simulation():
     model = ${modelConstructor}(options=${pythonLiteral(options)})
     parameter_values = pybamm.ParameterValues(${pythonLiteral(ir.parameterSet)})
     parameter_values.update(${pythonLiteral(parameterUpdates)}, check_already_exists=False)
+    apply_reaction_rate_multipliers(parameter_values, ${pythonLiteral(reactionRateMultipliers)})
 
     base_steps = ${pythonLiteral(experimentSteps)}
     experiment = pybamm.Experiment(
@@ -67,6 +77,20 @@ def build_simulation():
         parameter_values=parameter_values,
         experiment=experiment,
     )
+
+
+def apply_reaction_rate_multipliers(parameter_values, multipliers):
+    updates = {}
+    for parameter_key, multiplier in multipliers.items():
+        original = parameter_values[parameter_key]
+
+        def scaled_exchange_current_density(*args, original=original, multiplier=multiplier):
+            return multiplier * original(*args)
+
+        updates[parameter_key] = scaled_exchange_current_density
+
+    if updates:
+        parameter_values.update(updates, check_already_exists=True)
 
 
 def solve_and_export(output):
@@ -144,15 +168,29 @@ function buildParameterUpdates(ir: BatteryIR) {
 
   addParameterGroup(updates, ir.parameters.positiveElectrode, parameterKeys.positiveElectrode);
   addParameterGroup(updates, ir.parameters.negativeElectrode, parameterKeys.negativeElectrode);
+  addParameterGroup(updates, ir.parameters.separator, parameterKeys.separator);
   addParameterGroup(updates, ir.parameters.thermal, parameterKeys.thermal);
 
   return updates;
 }
 
+function buildReactionRateMultipliers(ir: BatteryIR) {
+  const multipliers: Record<string, number> = {};
+  if (ir.parameters.positiveElectrode?.reactionRateMultiplier !== undefined) {
+    multipliers["Positive electrode exchange-current density [A.m-2]"] =
+      ir.parameters.positiveElectrode.reactionRateMultiplier;
+  }
+  if (ir.parameters.negativeElectrode?.reactionRateMultiplier !== undefined) {
+    multipliers["Negative electrode exchange-current density [A.m-2]"] =
+      ir.parameters.negativeElectrode.reactionRateMultiplier;
+  }
+  return multipliers;
+}
+
 function addParameterGroup<T extends Record<string, number | undefined>>(
   updates: Record<string, number>,
   values: T | undefined,
-  keys: Record<keyof T, string>,
+  keys: Partial<Record<keyof T, string>>,
 ) {
   if (!values) {
     return;
@@ -162,7 +200,10 @@ function addParameterGroup<T extends Record<string, number | undefined>>(
     if (value === undefined) {
       continue;
     }
-    updates[keys[name as keyof T]] = value;
+    const key = keys[name as keyof T];
+    if (key) {
+      updates[key] = value;
+    }
   }
 }
 
@@ -204,10 +245,32 @@ function buildOutputVariables(ir: BatteryIR) {
       "Positive electrode reaction overpotential [V]",
     ],
     terminal_voltage: ["Voltage [V]", "Terminal voltage [V]"],
+    current: ["Current [A]"],
+    capacity: [
+      "Discharge capacity [A.h]",
+      "Throughput capacity [A.h]",
+      "Capacity [A.h]",
+    ],
+    energy: [
+      "Discharge energy [W.h]",
+      "Throughput energy [W.h]",
+      "Energy [W.h]",
+    ],
     heat_generation: [
       "Total heating [W.m-3]",
       "X-averaged total heating [W.m-3]",
       "Volume-averaged total heating [W.m-3]",
+    ],
+    temperature_k: [
+      "Volume-averaged cell temperature [K]",
+      "X-averaged cell temperature [K]",
+      "Cell temperature [K]",
+      "Ambient temperature [K]",
+    ],
+    temperature_c: [
+      "Volume-averaged cell temperature [C]",
+      "X-averaged cell temperature [C]",
+      "Cell temperature [C]",
     ],
   };
 

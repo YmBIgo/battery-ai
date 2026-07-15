@@ -5,12 +5,20 @@
   "positive_electrode": {
     "thickness_um": 75,
     "porosity": 0.3,
-    "particle_radius_um": 5
+    "particle_radius_um": 5,
+    "active_material_volume_fraction": 0.6,
+    "reaction_rate_multiplier": 1
   },
   "negative_electrode": {
     "thickness_um": 85,
     "porosity": 0.32,
-    "particle_radius_um": 6
+    "particle_radius_um": 6,
+    "active_material_volume_fraction": 0.6,
+    "reaction_rate_multiplier": 1
+  },
+  "separator": {
+    "thickness_um": 25,
+    "porosity": 0.47
   },
   "thermal": {
     "model": "集中定数",

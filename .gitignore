@@ -3,3 +3,4 @@ dist/
 build/
 results/
 __pycache__/
+build_*/

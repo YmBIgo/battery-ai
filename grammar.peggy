@@ -41,6 +41,7 @@ Statement
   / BaseParameterStatement
   / PositiveSection
   / NegativeSection
+  / SeparatorSection
   / ThermalSection
   / DegradationSection
   / ExperimentSection
@@ -74,6 +75,8 @@ ElectrodeParameter
   = ThicknessStatement
   / PorosityStatement
   / ParticleRadiusStatement
+  / ActiveMaterialVolumeFractionStatement
+  / ReactionRateMultiplierStatement
 
 ThicknessStatement
   = "厚さは" value:Number unit:LengthUnit "。" _ {
@@ -101,6 +104,52 @@ ParticleRadiusStatement
         name: "particleRadius",
         value: toLengthM(value, unit),
         unit: "m",
+      };
+    }
+
+ActiveMaterialVolumeFractionStatement
+  = "活物質体積分率は" value:Number "。" _ {
+      return {
+        kind: "parameter",
+        name: "activeMaterialVolumeFraction",
+        value: Number(value),
+      };
+    }
+
+ReactionRateMultiplierStatement
+  = "反応速度倍率は" value:Number "。" _ {
+      return {
+        kind: "parameter",
+        name: "reactionRateMultiplier",
+        value: Number(value),
+      };
+    }
+
+SeparatorSection
+  = "セパレータ:" _ statements:SeparatorParameter* {
+      return statements.map((statement) => ({ ...statement, target: "separator" }));
+    }
+
+SeparatorParameter
+  = SeparatorThicknessStatement
+  / SeparatorPorosityStatement
+
+SeparatorThicknessStatement
+  = "厚さは" value:Number unit:LengthUnit "。" _ {
+      return {
+        kind: "parameter",
+        name: "thickness",
+        value: toLengthM(value, unit),
+        unit: "m",
+      };
+    }
+
+SeparatorPorosityStatement
+  = "空隙率は" value:Number "。" _ {
+      return {
+        kind: "parameter",
+        name: "porosity",
+        value: Number(value),
       };
     }
 

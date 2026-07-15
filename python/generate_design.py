@@ -14,11 +14,19 @@ DEFAULT_SPACE: dict[str, Any] = {
         "thickness_um": [50, 110],
         "porosity": [0.24, 0.42],
         "particle_radius_um": [3, 10],
+        "active_material_volume_fraction": [0.5, 0.75],
+        "reaction_rate_multiplier": [0.5, 1.0, 1.5, 2.0],
     },
     "negative_electrode": {
         "thickness_um": [60, 140],
         "porosity": [0.24, 0.42],
         "particle_radius_um": [3, 12],
+        "active_material_volume_fraction": [0.5, 0.75],
+        "reaction_rate_multiplier": [0.5, 1.0, 1.5, 2.0],
+    },
+    "separator": {
+        "thickness_um": [12, 30],
+        "porosity": [0.35, 0.55],
     },
     "thermal": {
         "model": "集中定数",
@@ -64,6 +72,7 @@ def sample_design(
         "parameter_set": sample_choice(rng, space["parameter_set"]),
         "positive_electrode": sample_electrode(rng, space["positive_electrode"]),
         "negative_electrode": sample_electrode(rng, space["negative_electrode"]),
+        "separator": sample_separator(rng, space["separator"]),
         "thermal": {
             "model": sample_choice(rng, space["thermal"]["model"]),
             "ambient_temperature_c": ambient_temperature_c,
@@ -116,6 +125,20 @@ def sample_electrode(rng: random.Random, space: dict[str, list[float]]) -> dict[
             sample_float(rng, space["particle_radius_um"]),
             3,
         ),
+        "active_material_volume_fraction": round_float(
+            sample_float(rng, space["active_material_volume_fraction"]),
+            4,
+        ),
+        "reaction_rate_multiplier": float(
+            sample_choice(rng, space["reaction_rate_multiplier"])
+        ),
+    }
+
+
+def sample_separator(rng: random.Random, space: dict[str, list[float]]) -> dict[str, float]:
+    return {
+        "thickness_um": round_float(sample_float(rng, space["thickness_um"]), 3),
+        "porosity": round_float(sample_float(rng, space["porosity"]), 4),
     }
 
 

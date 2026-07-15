@@ -146,6 +146,18 @@ npm run evaluate:sample
 発熱ピーク、過電圧、途中終了、NaNを見ます。温度、応力、容量の列がCSVにある場合は、
 それらも追加で評価します。
 
+`requested_metrics` には、確認用の主要指標をまとめて出力します。
+
+- 放電容量
+- 放電エネルギー
+- SEI成長量
+- リチウム析出量
+- 最大温度
+- 正極・負極リチウム濃度の変動幅
+
+N/P比とエネルギー密度は、CSVだけでは必要な電極面積、活物質容量、セル質量・体積が
+不足するため、現時点では `null` と理由を出力します。
+
 ## DSLパラメータ化
 
 探索器が自然言語DSLを直接いじらなくて済むように、設計変数JSONからDSLを生成できます。
@@ -157,7 +169,7 @@ npm run compile -- build/sample.from-design.bry --ir build/sample.from-design.ir
 
 入力:
 
-- `designs/sample.design.json`: 厚さ、空隙率、粒子半径、熱条件、充放電条件などを含む設計JSON
+- `designs/sample.design.json`: 電極、セパレータ、熱条件、充放電条件などを含む設計JSON
 
 出力:
 
@@ -180,8 +192,12 @@ npm run design:random
 - `build/generated-designs/design_0000.bry`
 
 既定では、PyBaMMで失敗しにくいように `DFN` / `SPMe`、`OKane2022`、互換のある劣化モデル、
-現実的な厚さ・空隙率・粒子半径だけをサンプリングします。熱条件と実験条件は、設計同士を
-同じ条件で比較するために固定値です。
+現実的な電極厚さ、電極空隙率、粒子半径、活物質体積分率、離散候補から選ぶ反応速度倍率、
+セパレータ厚さ、セパレータ空隙率をサンプリングします。熱条件と実験条件は、
+設計同士を同じ条件で比較するために固定値です。
+
+反応速度倍率は材料物性を自由連続値で作らないため、既定では `0.5`, `1.0`, `1.5`, `2.0` の
+候補から選びます。
 
 固定値:
 
@@ -295,7 +311,7 @@ python3 python/visualize_search.py \
 生成物:
 
 - `score_progress.svg`: ランダムサーチとOptunaの各trialスコア、best-so-farの比較
-- `search_progress.csv`: グラフの元データ
+- `search_progress.csv`: グラフの元データ、放電容量、放電エネルギー、SEI成長量、リチウム析出量、最大温度
 - `search_progress.json`: グラフの元データJSON
 - `improvement_summary.json`: 初回スコアからベストスコアまでの改善量
 
@@ -319,11 +335,19 @@ python3 python/visualize_search.py \
   厚さは75um。
   空隙率は0.30。
   粒子半径は5um。
+  活物質体積分率は0.60。
+  反応速度倍率は1。
 
 負極:
   厚さは85um。
   空隙率は0.32。
   粒子半径は6um。
+  活物質体積分率は0.60。
+  反応速度倍率は1。
+
+セパレータ:
+  厚さは25um。
+  空隙率は0.47。
 
 熱:
   モデルは集中定数。

@@ -24,7 +24,9 @@ OPTIONAL_COLUMNS = {
     "temperature_c": "degC",
     "temperature_k": "K",
     "stress": "Pa",
+    "current": "A",
     "capacity": "A.h",
+    "energy": "W.h",
 }
 
 
@@ -65,6 +67,7 @@ def evaluate_trace(csv_path: str | Path, config: EvaluationConfig) -> dict[str, 
     add_time_metrics(metrics, trace, config)
     add_voltage_metrics(metrics, trace, config)
     add_optional_signal_metrics(metrics, trace, config)
+    add_requested_metrics(metrics, trace)
     add_quality_metrics(metrics, trace)
     metrics["score_terms"] = score_terms(metrics, config)
     metrics["score"] = float(sum(metrics["score_terms"].values()))
@@ -172,6 +175,109 @@ def add_optional_signal_metrics(
             "mean_abs_sum": float(total.mean()),
             "integral_abs_sum_v_s": integrate(trace, total),
         }
+
+
+def add_requested_metrics(metrics: dict[str, Any], trace: pd.DataFrame) -> None:
+    requested: dict[str, Any] = {
+        "np_ratio": {
+            "value": None,
+            "note": "N/P ratio requires electrode areal capacities; not available from the trace CSV alone.",
+        },
+        "electrode_utilization": {
+            "value": None,
+            "note": (
+                "True utilization requires stoichiometry limits or active-material capacities. "
+                "Concentration swing is reported as a proxy when concentration columns exist."
+            ),
+        },
+        "discharge_capacity_ah": {
+            "value": None,
+            "unit": "A.h",
+        },
+        "discharge_energy_wh": {
+            "value": None,
+            "unit": "W.h",
+        },
+        "energy_density": {
+            "value": None,
+            "note": "Energy density requires cell mass or volume; not available from the trace CSV.",
+        },
+        "sei_growth_delta": {
+            "value": None,
+            "unit": metrics.get("sei_growth", {}).get("unit"),
+        },
+        "lithium_plating_max": {
+            "value": None,
+            "unit": metrics.get("lithium_plating", {}).get("unit"),
+        },
+        "max_temperature_c": {
+            "value": None,
+            "unit": "degC",
+        },
+    }
+
+    if "negative_solid_lithium_concentration" in metrics:
+        negative = metrics["negative_solid_lithium_concentration"]
+        requested["electrode_utilization"]["negative_concentration_swing"] = {
+            "unit": negative["unit"],
+            "value": float(negative["max"]) - float(negative["min"]),
+            "relative_to_initial": safe_ratio(
+                float(negative["max"]) - float(negative["min"]),
+                abs(float(negative["initial"])),
+            ),
+        }
+    if "positive_solid_lithium_concentration" in metrics:
+        positive = metrics["positive_solid_lithium_concentration"]
+        requested["electrode_utilization"]["positive_concentration_swing"] = {
+            "unit": positive["unit"],
+            "value": float(positive["max"]) - float(positive["min"]),
+            "relative_to_initial": safe_ratio(
+                float(positive["max"]) - float(positive["min"]),
+                abs(float(positive["initial"])),
+            ),
+        }
+
+    if "current" in trace.columns:
+        discharge_current = trace["current"].clip(lower=0.0)
+        requested["discharge_capacity_ah"]["value"] = integrate(trace, discharge_current) / 3600.0
+        requested["discharge_energy_wh"]["value"] = (
+            integrate(trace, discharge_current * trace["terminal_voltage"]) / 3600.0
+        )
+    elif "capacity" in metrics:
+        capacity = metrics["capacity"]
+        requested["discharge_capacity_ah"]["value"] = max(
+            float(capacity["max"]) - float(capacity["min"]),
+            0.0,
+        )
+
+    if "energy" in metrics:
+        energy = metrics["energy"]
+        energy_delta = max(
+            float(energy["max"]) - float(energy["min"]),
+            0.0,
+        )
+        if energy_delta > 0:
+            requested["discharge_energy_wh"]["value"] = energy_delta
+
+    if "sei_growth" in metrics:
+        sei = metrics["sei_growth"]
+        requested["sei_growth_delta"]["value"] = max(
+            float(sei["final"]) - float(sei["initial"]),
+            0.0,
+        )
+
+    if "lithium_plating" in metrics:
+        requested["lithium_plating_max"]["value"] = max(
+            float(metrics["lithium_plating"]["max"]),
+            0.0,
+        )
+
+    if "temperature_c" in metrics:
+        requested["max_temperature_c"]["value"] = float(metrics["temperature_c"]["max"])
+    elif "temperature_k" in metrics:
+        requested["max_temperature_c"]["value"] = float(metrics["temperature_k"]["max"]) - 273.15
+
+    metrics["requested_metrics"] = requested
 
 
 def temperature_violation_metrics(

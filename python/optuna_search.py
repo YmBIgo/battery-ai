@@ -134,6 +134,17 @@ def suggest_design(
                 space["positive_electrode"]["particle_radius_um"],
                 digits=3,
             ),
+            "active_material_volume_fraction": suggest_float(
+                trial,
+                "positive_electrode.active_material_volume_fraction",
+                space["positive_electrode"]["active_material_volume_fraction"],
+                digits=4,
+            ),
+            "reaction_rate_multiplier": float(suggest_choice(
+                trial,
+                "positive_electrode.reaction_rate_multiplier",
+                space["positive_electrode"]["reaction_rate_multiplier"],
+            )),
         },
         "negative_electrode": {
             "thickness_um": suggest_float(
@@ -153,6 +164,31 @@ def suggest_design(
                 "negative_electrode.particle_radius_um",
                 space["negative_electrode"]["particle_radius_um"],
                 digits=3,
+            ),
+            "active_material_volume_fraction": suggest_float(
+                trial,
+                "negative_electrode.active_material_volume_fraction",
+                space["negative_electrode"]["active_material_volume_fraction"],
+                digits=4,
+            ),
+            "reaction_rate_multiplier": float(suggest_choice(
+                trial,
+                "negative_electrode.reaction_rate_multiplier",
+                space["negative_electrode"]["reaction_rate_multiplier"],
+            )),
+        },
+        "separator": {
+            "thickness_um": suggest_float(
+                trial,
+                "separator.thickness_um",
+                space["separator"]["thickness_um"],
+                digits=3,
+            ),
+            "porosity": suggest_float(
+                trial,
+                "separator.porosity",
+                space["separator"]["porosity"],
+                digits=4,
             ),
         },
         "thermal": {

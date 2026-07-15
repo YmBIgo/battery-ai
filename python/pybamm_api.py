@@ -17,17 +17,28 @@ PARAMETER_KEYS = {
         "thicknessM": "Positive electrode thickness [m]",
         "porosity": "Positive electrode porosity",
         "particleRadiusM": "Positive particle radius [m]",
+        "activeMaterialVolumeFraction": "Positive electrode active material volume fraction",
     },
     "negativeElectrode": {
         "thicknessM": "Negative electrode thickness [m]",
         "porosity": "Negative electrode porosity",
         "particleRadiusM": "Negative particle radius [m]",
+        "activeMaterialVolumeFraction": "Negative electrode active material volume fraction",
+    },
+    "separator": {
+        "thicknessM": "Separator thickness [m]",
+        "porosity": "Separator porosity",
     },
     "thermal": {
         "ambientTemperatureK": "Ambient temperature [K]",
         "initialTemperatureK": "Initial temperature [K]",
         "heatTransferCoefficientWm2K": "Total heat transfer coefficient [W.m-2.K-1]",
     },
+}
+
+REACTION_RATE_PARAMETER_KEYS = {
+    "positiveElectrode": "Positive electrode exchange-current density [A.m-2]",
+    "negativeElectrode": "Negative electrode exchange-current density [A.m-2]",
 }
 
 LITHIUM_PLATING_PARAMETER_KEYS = [
@@ -65,10 +76,34 @@ def build_parameter_updates(ir):
     for group_name, keys in PARAMETER_KEYS.items():
         values = parameters.get(group_name) or {}
         for name, value in values.items():
-            if value is not None:
+            if value is not None and name in keys:
                 updates[keys[name]] = value
 
     return updates
+
+
+def build_reaction_rate_multipliers(ir):
+    multipliers = {}
+    parameters = ir.get("parameters", {})
+    for group_name, parameter_key in REACTION_RATE_PARAMETER_KEYS.items():
+        value = (parameters.get(group_name) or {}).get("reactionRateMultiplier")
+        if value is not None:
+            multipliers[parameter_key] = float(value)
+    return multipliers
+
+
+def apply_reaction_rate_multipliers(parameter_values, multipliers):
+    updates = {}
+    for parameter_key, multiplier in multipliers.items():
+        original = parameter_values[parameter_key]
+
+        def scaled_exchange_current_density(*args, original=original, multiplier=multiplier):
+            return multiplier * original(*args)
+
+        updates[parameter_key] = scaled_exchange_current_density
+
+    if updates:
+        parameter_values.update(updates, check_already_exists=True)
 
 
 def format_experiment_step(step):
@@ -110,10 +145,32 @@ def build_output_variables(ir):
             "Positive electrode reaction overpotential [V]",
         ],
         "terminal_voltage": ["Voltage [V]", "Terminal voltage [V]"],
+        "current": ["Current [A]"],
+        "capacity": [
+            "Discharge capacity [A.h]",
+            "Throughput capacity [A.h]",
+            "Capacity [A.h]",
+        ],
+        "energy": [
+            "Discharge energy [W.h]",
+            "Throughput energy [W.h]",
+            "Energy [W.h]",
+        ],
         "heat_generation": [
             "Total heating [W.m-3]",
             "X-averaged total heating [W.m-3]",
             "Volume-averaged total heating [W.m-3]",
+        ],
+        "temperature_k": [
+            "Volume-averaged cell temperature [K]",
+            "X-averaged cell temperature [K]",
+            "Cell temperature [K]",
+            "Ambient temperature [K]",
+        ],
+        "temperature_c": [
+            "Volume-averaged cell temperature [C]",
+            "X-averaged cell temperature [C]",
+            "Cell temperature [C]",
         ],
     }
 
@@ -169,6 +226,10 @@ def build_simulation(ir):
     parameter_values = pybamm.ParameterValues(ir["parameterSet"])
     validate_parameter_values(ir, parameter_values)
     parameter_values.update(build_parameter_updates(ir), check_already_exists=False)
+    apply_reaction_rate_multipliers(
+        parameter_values,
+        build_reaction_rate_multipliers(ir),
+    )
 
     base_steps = [format_experiment_step(step) for step in ir["experiment"]["steps"]]
     experiment = pybamm.Experiment(base_steps * ir["experiment"]["cycles"])

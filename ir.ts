@@ -18,6 +18,13 @@ export type ElectrodeParameters = {
   thicknessM?: number;
   porosity?: number;
   particleRadiusM?: number;
+  activeMaterialVolumeFraction?: number;
+  reactionRateMultiplier?: number;
+};
+
+export type SeparatorParameters = {
+  thicknessM?: number;
+  porosity?: number;
 };
 
 export type ExperimentStep =
@@ -59,6 +66,7 @@ export type BatteryIR = {
   parameters: {
     positiveElectrode?: ElectrodeParameters;
     negativeElectrode?: ElectrodeParameters;
+    separator?: SeparatorParameters;
     thermal?: {
       ambientTemperatureK?: number;
       initialTemperatureK?: number;
@@ -83,11 +91,13 @@ export type AstStatement =
   | { kind: "parameterSet"; value: string }
   | {
       kind: "parameter";
-      target: "positive" | "negative" | "thermal";
+      target: "positive" | "negative" | "separator" | "thermal";
       name:
         | "thickness"
         | "porosity"
         | "particleRadius"
+        | "activeMaterialVolumeFraction"
+        | "reactionRateMultiplier"
         | "ambientTemperature"
         | "initialTemperature"
         | "heatTransferCoefficient";
@@ -172,6 +182,16 @@ function applyParameter(
     return;
   }
 
+  if (statement.target === "separator") {
+    ir.parameters.separator ??= {};
+    if (statement.name === "thickness") {
+      ir.parameters.separator.thicknessM = statement.value;
+    } else if (statement.name === "porosity") {
+      ir.parameters.separator.porosity = statement.value;
+    }
+    return;
+  }
+
   const electrode =
     statement.target === "positive" ? "positiveElectrode" : "negativeElectrode";
   ir.parameters[electrode] ??= {};
@@ -183,6 +203,10 @@ function applyParameter(
     target.porosity = statement.value;
   } else if (statement.name === "particleRadius") {
     target.particleRadiusM = statement.value;
+  } else if (statement.name === "activeMaterialVolumeFraction") {
+    target.activeMaterialVolumeFraction = statement.value;
+  } else if (statement.name === "reactionRateMultiplier") {
+    target.reactionRateMultiplier = statement.value;
   }
 }
 

@@ -119,6 +119,7 @@ def build_rows(series: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
     for method, points in series.items():
         first_score = next((point["score"] for point in points if point["score"] is not None), None)
         for point in points:
+            requested = load_requested_metrics(point.get("metrics"))
             improvement = None
             if first_score is not None and point["best_score"] is not None:
                 improvement = point["best_score"] - first_score
@@ -135,9 +136,43 @@ def build_rows(series: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
                     "trial_dir": point["trial_dir"],
                     "metrics": point["metrics"],
                     "design": point["design"],
+                    "discharge_capacity_ah": requested.get("discharge_capacity_ah"),
+                    "discharge_energy_wh": requested.get("discharge_energy_wh"),
+                    "sei_growth_delta": requested.get("sei_growth_delta"),
+                    "lithium_plating_max": requested.get("lithium_plating_max"),
+                    "max_temperature_c": requested.get("max_temperature_c"),
                 }
             )
     return rows
+
+
+def load_requested_metrics(metrics_path: str | None) -> dict[str, float | None]:
+    if not metrics_path:
+        return {}
+    path = Path(metrics_path)
+    if not path.exists():
+        return {}
+    try:
+        with path.open(encoding="utf-8") as file:
+            metrics = json.load(file)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+    requested = metrics.get("requested_metrics", {})
+    return {
+        "discharge_capacity_ah": nested_value(requested, "discharge_capacity_ah"),
+        "discharge_energy_wh": nested_value(requested, "discharge_energy_wh"),
+        "sei_growth_delta": nested_value(requested, "sei_growth_delta"),
+        "lithium_plating_max": nested_value(requested, "lithium_plating_max"),
+        "max_temperature_c": nested_value(requested, "max_temperature_c"),
+    }
+
+
+def nested_value(metrics: dict[str, Any], key: str) -> float | None:
+    item = metrics.get(key)
+    if not isinstance(item, dict):
+        return None
+    return number_or_none(item.get("value"))
 
 
 def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -153,6 +188,11 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         "trial_dir",
         "metrics",
         "design",
+        "discharge_capacity_ah",
+        "discharge_energy_wh",
+        "sei_growth_delta",
+        "lithium_plating_max",
+        "max_temperature_c",
     ]
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=fieldnames)

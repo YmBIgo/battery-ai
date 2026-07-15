@@ -29,11 +29,19 @@ def design_to_dsl(design: dict[str, Any]) -> str:
             f"  厚さは{format_number(positive['thickness_um'])}um。",
             f"  空隙率は{format_number(positive['porosity'])}。",
             f"  粒子半径は{format_number(positive['particle_radius_um'])}um。",
+            f"  活物質体積分率は{format_number(positive['active_material_volume_fraction'])}。",
+            f"  反応速度倍率は{format_number(positive['reaction_rate_multiplier'])}。",
             "",
             "負極:",
             f"  厚さは{format_number(negative['thickness_um'])}um。",
             f"  空隙率は{format_number(negative['porosity'])}。",
             f"  粒子半径は{format_number(negative['particle_radius_um'])}um。",
+            f"  活物質体積分率は{format_number(negative['active_material_volume_fraction'])}。",
+            f"  反応速度倍率は{format_number(negative['reaction_rate_multiplier'])}。",
+            "",
+            "セパレータ:",
+            f"  厚さは{format_number(design['separator']['thickness_um'])}um。",
+            f"  空隙率は{format_number(design['separator']['porosity'])}。",
             "",
             "熱:",
             f"  モデルは{thermal['model']}。",
@@ -71,6 +79,9 @@ def validate_design(design: dict[str, Any]) -> None:
 
     validate_electrode(design, "positive_electrode")
     validate_electrode(design, "negative_electrode")
+    separator = require_object(design, "separator")
+    require_range(separator, "thickness_um", 1, 1000)
+    require_range(separator, "porosity", 0.01, 0.9)
 
     thermal = require_object(design, "thermal")
     require_enum(thermal, "model", THERMAL_VALUES)
@@ -97,6 +108,8 @@ def validate_electrode(design: dict[str, Any], key: str) -> None:
     require_range(electrode, "thickness_um", 1, 1000)
     require_range(electrode, "porosity", 0.01, 0.9)
     require_range(electrode, "particle_radius_um", 0.1, 100)
+    require_range(electrode, "active_material_volume_fraction", 0.01, 0.95)
+    require_range(electrode, "reaction_rate_multiplier", 0.01, 100)
 
 
 def require_object(value: dict[str, Any], key: str) -> dict[str, Any]:
