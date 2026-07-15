@@ -19,19 +19,35 @@ def main() -> None:
     parser.add_argument("--optuna-summary", default="build/search/optuna/summary.json")
     parser.add_argument("--out-dir", default="build/search/visualization")
     parser.add_argument("--max-trials", type=int, default=10)
+    parser.add_argument(
+        "--start-trial",
+        type=int,
+        default=1,
+        help="first 1-based trial number to include",
+    )
+    parser.add_argument(
+        "--end-trial",
+        type=int,
+        help="last 1-based trial number to include",
+    )
     args = parser.parse_args()
+    if args.start_trial < 1:
+        raise ValueError("--start-trial must be 1 or greater")
+    end_trial = args.end_trial if args.end_trial is not None else args.max_trials
+    if end_trial < args.start_trial:
+        raise ValueError("--end-trial must be greater than or equal to --start-trial")
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     series = {
-        "random": load_series(Path(args.random_summary), args.max_trials),
-        "optuna": load_series(Path(args.optuna_summary), args.max_trials),
+        "random": load_series(Path(args.random_summary), args.start_trial, end_trial),
+        "optuna": load_series(Path(args.optuna_summary), args.start_trial, end_trial),
     }
 
     rows = build_rows(series)
     write_csv(out_dir / "search_progress.csv", rows)
-    write_svg(out_dir / "score_progress.svg", series, args.max_trials)
+    write_svg(out_dir / "score_progress.svg", series, args.start_trial, end_trial)
     write_json(out_dir / "search_progress.json", rows)
     write_json(out_dir / "improvement_summary.json", summarize(series))
 
@@ -40,7 +56,7 @@ def main() -> None:
     print(f"wrote {out_dir / 'improvement_summary.json'}")
 
 
-def load_series(summary_path: Path, max_trials: int) -> list[dict[str, Any]]:
+def load_series(summary_path: Path, start_trial: int, end_trial: int) -> list[dict[str, Any]]:
     if not summary_path.exists():
         return []
 
@@ -53,15 +69,19 @@ def load_series(summary_path: Path, max_trials: int) -> list[dict[str, Any]]:
     best_score = None
     best_trial = None
     series = []
-    for item in items[:max_trials]:
+    for item in items:
+        iteration = (trial_index(item) or 0) + 1
         score = number_or_none(item.get("score"))
         if score is not None and (best_score is None or score > best_score):
             best_score = score
             best_trial = item.get("trial")
 
+        if iteration < start_trial or iteration > end_trial:
+            continue
+
         series.append(
             {
-                "iteration": (trial_index(item) or 0) + 1,
+                "iteration": iteration,
                 "trial": item.get("trial"),
                 "status": item.get("status"),
                 "score": score,
@@ -170,7 +190,12 @@ def summarize(series: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     return summary
 
 
-def write_svg(path: Path, series: dict[str, list[dict[str, Any]]], max_trials: int) -> None:
+def write_svg(
+    path: Path,
+    series: dict[str, list[dict[str, Any]]],
+    start_trial: int,
+    end_trial: int,
+) -> None:
     width = 1040
     height = 620
     margin_left = 92
@@ -197,11 +222,12 @@ def write_svg(path: Path, series: dict[str, list[dict[str, Any]]], max_trials: i
     padding = (max_y - min_y) * 0.08
     min_y -= padding
     max_y += padding
+    span = end_trial - start_trial
 
     def x_at(iteration: int) -> float:
-        if max_trials <= 1:
+        if span <= 0:
             return margin_left + plot_width / 2
-        return margin_left + (iteration - 1) * plot_width / (max_trials - 1)
+        return margin_left + (iteration - start_trial) * plot_width / span
 
     def y_at(value: float) -> float:
         return margin_top + (max_y - value) * plot_height / (max_y - min_y)
@@ -210,7 +236,7 @@ def write_svg(path: Path, series: dict[str, list[dict[str, Any]]], max_trials: i
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
         f'<text x="{margin_left}" y="30" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#111827">Search score progress</text>',
-        f'<text x="{margin_left}" y="52" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">Higher score is better. Solid lines show best-so-far; faint points show each trial score.</text>',
+        f'<text x="{margin_left}" y="52" font-family="Arial, sans-serif" font-size="13" fill="#4b5563">Trials {start_trial}-{end_trial}. Higher score is better. Solid lines show best-so-far; faint points show each trial score.</text>',
     ]
 
     for i in range(6):
@@ -220,7 +246,7 @@ def write_svg(path: Path, series: dict[str, list[dict[str, Any]]], max_trials: i
         parts.append(f'<line x1="{margin_left}" y1="{y:.2f}" x2="{width - margin_right}" y2="{y:.2f}" stroke="#e5e7eb"/>')
         parts.append(f'<text x="{margin_left - 10}" y="{y + 4:.2f}" text-anchor="end" font-family="Arial, sans-serif" font-size="12" fill="#6b7280">{format_number(value)}</text>')
 
-    for iteration in range(1, max_trials + 1):
+    for iteration in tick_values(start_trial, end_trial):
         x = x_at(iteration)
         parts.append(f'<line x1="{x:.2f}" y1="{margin_top}" x2="{x:.2f}" y2="{height - margin_bottom}" stroke="#f3f4f6"/>')
         parts.append(f'<text x="{x:.2f}" y="{height - margin_bottom + 24}" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#6b7280">{iteration}</text>')
@@ -264,6 +290,19 @@ def write_svg(path: Path, series: dict[str, list[dict[str, Any]]], max_trials: i
 
     parts.append("</svg>")
     path.write_text("\n".join(parts), encoding="utf-8")
+
+
+def tick_values(start: int, end: int, max_ticks: int = 10) -> list[int]:
+    if start == end:
+        return [start]
+    count = end - start + 1
+    if count <= max_ticks:
+        return list(range(start, end + 1))
+    step = math.ceil((count - 1) / (max_ticks - 1))
+    ticks = list(range(start, end + 1, step))
+    if ticks[-1] != end:
+        ticks.append(end)
+    return ticks
 
 
 def format_number(value: float) -> str:

@@ -279,7 +279,18 @@ npm run search:visualize
 ```
 
 既定では `build/search/random/summary.json` と `build/search/optuna/summary.json` を読み、
-1〜10回目までを `build/search/visualization/` に出力します。
+1〜100回目までを `build/search/visualization/` に出力します。
+
+10〜100回目だけを可視化する場合:
+
+```sh
+python3 python/visualize_search.py \
+  --random-summary build/search/random/summary.json \
+  --optuna-summary build/search/optuna/summary.json \
+  --out-dir build/search/visualization-10-100 \
+  --start-trial 10 \
+  --end-trial 100
+```
 
 生成物:
 
