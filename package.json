@@ -9,11 +9,12 @@
     "check": "tsc --noEmit",
     "sample": "npm run compile -- sample.bry --ir build/sample.ir.json --output results/sample.csv",
     "design:sample": "python3 python/design_to_dsl.py --design designs/sample.design.json --out build/sample.from-design.bry",
-    "design:random": "python3 python/generate_design.py --out-dir build/generated-designs --count 5 --seed 1",
+    "design:random": "python3 python/generate_design.py --out-dir build/generated-designs --count 150 --seed 1",
     "evaluate:sample": "python3 python/evaluate_trace.py --csv results/sample.csv --out results/sample.metrics.json",
     "trial:sample": "python3 python/run_trial.py --design designs/sample.design.json --trial-dir build/trials/sample",
-    "search:random": "python3 python/random_search.py --out-dir build/search/random --trials 3 --seed 1",
-    "search:optuna": "python3 python/optuna_search.py --out-dir build/search/optuna --trials 3 --seed 1",
+    "search:random": "python3 python/random_search.py --out-dir build/search/random --trials 100 --seed 1",
+    "search:optuna": "python3 python/optuna_search.py --out-dir build/search/optuna --trials 100 --seed 1",
+    "search:visualize": "python3 python/visualize_search.py --random-summary build/search/random/summary.json --optuna-summary build/search/optuna/summary.json --out-dir build/search/visualization --max-trials 100",
     "rl:sample": "python3 python/rl_env.py --dsl sample.bry --ir build/sample.ir.json --csv results/sample.csv"
   },
   "dependencies": {

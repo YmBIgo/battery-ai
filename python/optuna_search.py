@@ -109,8 +109,9 @@ def suggest_design(
 
     design = {
         "name": name,
-        "model": trial.suggest_categorical("model", space["model"]),
-        "parameter_set": trial.suggest_categorical(
+        "model": suggest_choice(trial, "model", space["model"]),
+        "parameter_set": suggest_choice(
+            trial,
             "parameter_set",
             space["parameter_set"],
         ),
@@ -155,13 +156,14 @@ def suggest_design(
             ),
         },
         "thermal": {
-            "model": trial.suggest_categorical("thermal.model", space["thermal"]["model"]),
+            "model": suggest_choice(trial, "thermal.model", space["thermal"]["model"]),
             "ambient_temperature_c": ambient_temperature_c,
             "initial_temperature_c": ambient_temperature_c,
         },
         "degradation": {
-            "sei": trial.suggest_categorical("degradation.sei", space["degradation"]["sei"]),
-            "lithium_plating": trial.suggest_categorical(
+            "sei": suggest_choice(trial, "degradation.sei", space["degradation"]["sei"]),
+            "lithium_plating": suggest_choice(
+                trial,
                 "degradation.lithium_plating",
                 space["degradation"]["lithium_plating"],
             ),
@@ -207,21 +209,41 @@ def suggest_design(
     return design
 
 
+def suggest_choice(trial: "optuna.Trial", name: str, values: Any) -> Any:
+    if not isinstance(values, list):
+        return values
+    if len(values) == 1:
+        return values[0]
+    return trial.suggest_categorical(name, values)
+
+
 def suggest_float(
     trial: "optuna.Trial",
     name: str,
-    bounds: list[float],
+    bounds: float | int | list[float],
     *,
     digits: int,
 ) -> float:
+    if isinstance(bounds, int | float):
+        return round_float(float(bounds), digits)
+    if len(bounds) == 1:
+        return round_float(float(bounds[0]), digits)
     if len(bounds) != 2:
         raise ValueError(f"{name} bounds must have two values: {bounds}")
+    if float(bounds[0]) == float(bounds[1]):
+        return round_float(float(bounds[0]), digits)
     return round_float(trial.suggest_float(name, float(bounds[0]), float(bounds[1])), digits)
 
 
-def suggest_int(trial: "optuna.Trial", name: str, bounds: list[int]) -> int:
+def suggest_int(trial: "optuna.Trial", name: str, bounds: int | list[int]) -> int:
+    if isinstance(bounds, int):
+        return bounds
+    if len(bounds) == 1:
+        return int(bounds[0])
     if len(bounds) != 2:
         raise ValueError(f"{name} bounds must have two values: {bounds}")
+    if int(bounds[0]) == int(bounds[1]):
+        return int(bounds[0])
     return trial.suggest_int(name, int(bounds[0]), int(bounds[1]))
 
 

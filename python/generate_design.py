@@ -21,23 +21,23 @@ DEFAULT_SPACE: dict[str, Any] = {
         "particle_radius_um": [3, 12],
     },
     "thermal": {
-        "model": ["集中定数"],
-        "ambient_temperature_c": [15, 45],
-        "initial_temperature_c": [15, 45],
+        "model": "集中定数",
+        "ambient_temperature_c": 25,
+        "initial_temperature_c": 25,
     },
     "degradation": {
         "sei": ["溶媒拡散律速"],
         "lithium_plating": ["一部可逆", "可逆", "不可逆"],
     },
     "experiment": {
-        "charge_rate_c": [0.2, 2.0],
-        "charge_voltage_v": [4.0, 4.25],
-        "hold_voltage_v": [4.0, 4.25],
-        "hold_until_c_divisor": [10, 50],
-        "rest_hours": [0, 2],
-        "discharge_rate_c": [0.2, 2.0],
-        "discharge_voltage_v": [2.5, 3.0],
-        "cycles": [1, 20],
+        "charge_rate_c": 1,
+        "charge_voltage_v": 4.2,
+        "hold_voltage_v": 4.2,
+        "hold_until_c_divisor": 20,
+        "rest_hours": 1,
+        "discharge_rate_c": 1,
+        "discharge_voltage_v": 2.5,
+        "cycles": 1,
     },
 }
 
@@ -132,13 +132,19 @@ def validate_cross_constraints(design: dict[str, Any]) -> None:
         raise ValueError("lithium plating requires OKane2022 in the default generator")
 
 
-def sample_choice(rng: random.Random, values: list[Any]) -> Any:
+def sample_choice(rng: random.Random, values: Any) -> Any:
+    if not isinstance(values, list):
+        return values
     if not values:
         raise ValueError("choice list must not be empty")
     return rng.choice(values)
 
 
-def sample_float(rng: random.Random, bounds: list[float]) -> float:
+def sample_float(rng: random.Random, bounds: float | int | list[float]) -> float:
+    if isinstance(bounds, int | float):
+        return float(bounds)
+    if len(bounds) == 1:
+        return float(bounds[0])
     if len(bounds) != 2:
         raise ValueError(f"float bounds must have two values: {bounds}")
     minimum, maximum = bounds
@@ -147,7 +153,11 @@ def sample_float(rng: random.Random, bounds: list[float]) -> float:
     return rng.uniform(float(minimum), float(maximum))
 
 
-def sample_int(rng: random.Random, bounds: list[int]) -> int:
+def sample_int(rng: random.Random, bounds: int | list[int]) -> int:
+    if isinstance(bounds, int):
+        return bounds
+    if len(bounds) == 1:
+        return int(bounds[0])
     if len(bounds) != 2:
         raise ValueError(f"integer bounds must have two values: {bounds}")
     minimum, maximum = bounds

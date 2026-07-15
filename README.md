@@ -94,11 +94,27 @@ npm run compile -- path/to/cell.bry --ir build/cell.ir.json --pybamm build/cell.
    ランダムサーチと同じtrial成果物を使い、Optunaで設計変数を提案します。
 
    ```sh
-   python -m pip install optuna
+   # python -m pip install optuna
    npm run search:optuna
    ```
 
    出力は `build/search/optuna/summary.json` です。
+
+7. ランダムサーチとOptunaの可視化
+
+   試行回数1〜10回について、各trialのスコアと、その時点までのベストスコアを比較できます。
+
+   ```sh
+   # python3 python/random_search.py --out-dir build/search/random --trials 10 --seed 1
+   # python3 python/optuna_search.py --out-dir build/search/optuna --trials 10 --seed 1
+   npm run search:visualize
+   ```
+
+   生成物:
+
+   - `build/search/visualization/score_progress.svg`: スコア推移グラフ
+   - `build/search/visualization/search_progress.csv`: 試行ごとのスコア、best-so-far、改善量
+   - `build/search/visualization/improvement_summary.json`: 手法ごとの初回、最終、ベスト、改善量
 
 ## 固定DSLのRL環境
 
@@ -141,7 +157,7 @@ npm run compile -- build/sample.from-design.bry --ir build/sample.from-design.ir
 
 入力:
 
-- `designs/sample.design.json`: 厚さ、空隙率、粒子半径、温度、充放電条件などの設計変数
+- `designs/sample.design.json`: 厚さ、空隙率、粒子半径、熱条件、充放電条件などを含む設計JSON
 
 出力:
 
@@ -164,8 +180,16 @@ npm run design:random
 - `build/generated-designs/design_0000.bry`
 
 既定では、PyBaMMで失敗しにくいように `DFN` / `SPMe`、`OKane2022`、互換のある劣化モデル、
-現実的な厚さ・空隙率・粒子半径・温度・Cレート範囲だけをサンプリングします。範囲を変える場合は
-`python/generate_design.py --space path/to/space.json` で探索空間JSONを指定できます。
+現実的な厚さ・空隙率・粒子半径だけをサンプリングします。熱条件と実験条件は、設計同士を
+同じ条件で比較するために固定値です。
+
+固定値:
+
+- 熱: 集中定数、周囲温度25C、初期温度25C
+- 実験: 1C充電、4.2V保持、C/20終了、1時間休止、1C放電、2.5V終了、1サイクル
+
+範囲や固定値を変える場合は `python/generate_design.py --space path/to/space.json` で
+探索空間JSONを指定できます。
 
 ## 実験ランナー
 
@@ -243,6 +267,26 @@ python3 python/optuna_search.py \
   --storage sqlite:///build/search/optuna/study.db \
   --study-name battery-dsl
 ```
+
+## 探索結果の可視化
+
+ランダムサーチとOptunaの `summary.json` から、試行回数ごとの改善を可視化できます。
+`summary.json` はスコア順に並んでいるため、可視化スクリプトは `trial_0000` などの番号で
+時系列に戻してから集計します。
+
+```sh
+npm run search:visualize
+```
+
+既定では `build/search/random/summary.json` と `build/search/optuna/summary.json` を読み、
+1〜10回目までを `build/search/visualization/` に出力します。
+
+生成物:
+
+- `score_progress.svg`: ランダムサーチとOptunaの各trialスコア、best-so-farの比較
+- `search_progress.csv`: グラフの元データ
+- `search_progress.json`: グラフの元データJSON
+- `improvement_summary.json`: 初回スコアからベストスコアまでの改善量
 
 - 電極内リチウム濃度
 - 電解液濃度
