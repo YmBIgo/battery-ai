@@ -38,14 +38,14 @@ DEFAULT_SPACE: dict[str, Any] = {
         "lithium_plating": ["一部可逆", "可逆", "不可逆"],
     },
     "experiment": {
-        "charge_rate_c": 1,
+        "charge_rate_c": 2,
         "charge_voltage_v": 4.2,
         "hold_voltage_v": 4.2,
-        "hold_until_c_divisor": 20,
-        "rest_hours": 1,
-        "discharge_rate_c": 1,
+        "hold_until_c_divisor": 50,
+        "rest_hours": 0.0833,
+        "discharge_rate_c": 2,
         "discharge_voltage_v": 2.5,
-        "cycles": 1,
+        "cycles": 100,
     },
 }
 
